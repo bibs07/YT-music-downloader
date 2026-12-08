@@ -1,0 +1,43 @@
+version = 1
+revision = 5
+requires-python = ">=3.10"
+resolution-markers = [
+    "python_full_version >= '3.11'",
+    "python_full_version < '3.11'",
+]
+
+[[package]]
+name = "yt-dlp"
+version = "2026.10.21.202512.dev0"
+source = { registry = "https://pypi.org/simple" }
+resolution-markers = [
+    "python_full_version < '3.11'",
+]
+sdist = { url = "https://files.pythonhosted.org/packages/01/ac/82b23af020985537d2b629a4069ea5f1e50ad732e1040acf4a6b3d813730/yt_dlp-2026.10.21.202512.dev0.tar.gz", hash = "sha256:574242b7626e747996109a8a4bcdc6c48fbbb90a1ac09f6e312b967412330623", size = 3057800, upload-time = "2026-10-21T20:29:24.59Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/88/58/dc8d2aa15970945dede13af7a8d348d05ee6254a2a4e873f94b783e81670/yt_dlp-2026.10.21.202512.dev0-py3-none-any.whl", hash = "sha256:4c6d9f5e41c6950ed2d922a9651e2f10338facf4e22fb61a0c7e2096b4cdb4fc", size = 3188290, upload-time = "2026-10-21T20:29:21.847Z" },
+]
+
+[[package]]
+name = "yt-dlp"
+version = "2026.12.7.232651.dev0"
+source = { registry = "https://pypi.org/simple" }
+resolution-markers = [
+    "python_full_version >= '3.11'",
+]
+sdist = { url = "https://files.pythonhosted.org/packages/fb/4b/2dc1a1366000dfa8eb5227ac779395fc322916e0957efcedb826736f2994/yt_dlp-2026.12.7.232651.dev0.tar.gz", hash = "sha256:1f732c78ecb588d203f88b135668913a4f4cdea5cb6e7d47c8853f1c387a55d7", size = 3067585, upload-time = "2026-12-07T23:32:27.17Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/fa/d7/a5cf421a50719b113aa636a4876efedd79213ec80d755245f165e65b9ffe/yt_dlp-2026.12.7.232651.dev0-py3-none-any.whl", hash = "sha256:59cf90942e8fa3fbeab53280068ab4175fb0e123b5db50c0d2b72a30d2675b83", size = 3200285, upload-time = "2026-12-07T23:32:24.752Z" },
+]
+
+[[package]]
+name = "yt-music-downloader"
+version = "0.1.0"
+source = { virtual = "." }
+dependencies = [
+    { name = "yt-dlp", version = "2026.10.21.202512.dev0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
+    { name = "yt-dlp", version = "2026.12.7.232651.dev0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "yt-dlp" }]

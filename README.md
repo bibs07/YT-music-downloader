@@ -8,8 +8,8 @@ Before setting up the Python environment, ensure these system-level dependencies
 
 1. External Dependencies
    - FFmpeg: Handles the conversion of video streams into high-quality MP3s.
-
    - Node.js (via NVM): Required for yt-dlp to solve YouTube's "n-challenge" JavaScript signatures.
+   - uv: Manages the Python version and dependencies.
 
    ```Bash
 
@@ -17,9 +17,9 @@ Before setting up the Python environment, ensure these system-level dependencies
 
    /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
 
-   # Install FFmpeg
+   # Install FFmpeg and uv
 
-   brew install ffmpeg
+   brew install ffmpeg uv
 
    # Install NVM and Node.js
 
@@ -31,40 +31,35 @@ Before setting up the Python environment, ensure these system-level dependencies
 
 ## 🚀 Installation & Provisioning
 
-Follow these steps in order to initialize the environment and authorize the necessary downloader components.
+Follow these steps in order to set up the environment and authorize the necessary downloader components.
 
-1.  Initialize Virtual Environment
+1.  Install dependencies
 
-    Follow these steps in order to initialize the environment and authorize the necessary downloader components.
-    - Initialize Virtual Environment & Install Pre-Release Packages
-      YouTube frequently rolls out changes that break unauthenticated guest playlist pagination (often capping scans at 105 tracks). We force the development/pre-release nightly build of yt-dlp to ensure the latest pagination patches are active.
-      ```Bash
-      python3 -m venv .venv
-      source .venv/bin/activate
-      ```
-
-2.  Force install the cutting-edge pre-release engine patches
+    `uv` reads `pyproject.toml`, creates `.venv/` and installs everything pinned in `uv.lock`. No manual venv activation is needed.
 
     ```Bash
-    pip install --upgrade --pre yt-dlp
+    uv sync
     ```
 
-3.  Install remaining requirements
+2.  Update to the pre-release yt-dlp build
+
+    YouTube frequently rolls out changes that break unauthenticated guest playlist pagination (often capping scans at 105 tracks). Re-lock yt-dlp to its latest pre-release so the newest pagination patches are active, then sync:
 
     ```Bash
-    pip install -r requirements.txt
+    uv lock --upgrade-package yt-dlp --prerelease allow
+    uv sync
     ```
 
-4.  Provision Remote Components (Crucial)
+3.  Provision Remote Components (Crucial)
 
     YouTube frequently updates its signature algorithms. You must explicitly authorize the external JavaScript solver and clear the local cache to ensure a clean handshake.
 
     ```Bash
     # Download and trust the EJS solver
-    python3 -m yt_dlp --remote-components ejs:github --update
+    uv run yt-dlp --remote-components ejs:github --update
 
     # Clear stale session data
-    python3 -m yt_dlp --rm-cache-dir
+    uv run yt-dlp --rm-cache-dir
     ```
 
 ## 📖 Usage
@@ -72,7 +67,7 @@ Follow these steps in order to initialize the environment and authorize the nece
 - Launch the Orchestrator:
 
   ```Bash
-  python3 main.py
+  uv run main.py
   ```
 
 - Input URL: Paste a YouTube Music Playlist or Song URL when prompted.
@@ -92,21 +87,22 @@ Follow these steps in order to initialize the environment and authorize the nece
 
 ## 🔧 Technical Overview
 
-- Metadata Tagging: Uses mutagen to inject ID3 tags (Title, Artist) and embed Album Art.
+- Metadata Tagging: yt-dlp's FFmpeg postprocessors write ID3 tags (Title, Artist) and embed Album Art.
 
-- Image Processing: Automatically converts .webp thumbnails to .jpg for legacy car display compatibility.
+- Image Processing: Thumbnails are converted to .jpg (via FFmpeg) for legacy car display compatibility.
 
-- Failure Tolerance: Wrapped in try/except blocks so that DRM-protected or restricted tracks are logged as 🚫 SKIPPING without interrupting the 500-song queue.
+- Failure Tolerance: Wrapped in try/except blocks so that DRM-protected or restricted tracks are logged as 🚫 FAILED without interrupting the 500-song queue.
 
 ## Pro-Tip & Troubleshooting
 
-- Playlist Capping at 100-105 Songs: If the scanning phase truncates your mix, YouTube has likely updated its guest session continuation tokens again. Drop back into your terminal and force-update to the newest nightly build string:
+- Playlist Capping at 100-105 Songs: If the scanning phase truncates your mix, YouTube has likely updated its guest session continuation tokens again. Drop back into your terminal and re-lock to the newest pre-release build:
 
   ```Bash
-  pip install --upgrade --pre yt-dlp
+  uv lock --upgrade-package yt-dlp --prerelease allow
+  uv sync
   ```
 
-- Wave of 🚫 FAILED Messages: If you experience a sudden wave of 🚫 FAILED messages, it usually means your IP has been throttled. Running `python3 -m yt_dlp --rm-cache-dir` again or switching your network/VPN usually resolves the handshake block.
+- Wave of 🚫 FAILED Messages: If you experience a sudden wave of 🚫 FAILED messages, it usually means your IP has been throttled. Running `uv run yt-dlp --rm-cache-dir` again or switching your network/VPN usually resolves the handshake block.
 
 ## ⚖️ Disclaimer
 

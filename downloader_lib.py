@@ -1,113 +1,51 @@
-import yt_dlp
-from mutagen.id3 import ID3, APIC, TIT2, TPE1
-from PIL import Image
 import os
-import glob
-import io
 import re
+import yt_dlp
 
-# Custom silent logger to swallow all internal yt-dlp chatter
-class SilentLogger:
-    def debug(self, msg): pass
-    def warning(self, msg): pass
-    def error(self, msg): pass
+YDL_OPTS = {
+    'quiet': True,
+    'no_warnings': True,
+    'nocheckcertificate': True,
+    'allow_remote_components': True,
+    'js_runtimes': {'node': {}},
+    'extractor_args': {'youtube': {'player_client': ['ios', 'android'], 'skip': ['dash', 'hls']}},
+}
 
-def sanitize(filename):
-    return re.sub(r'[\\/*?:"<>|]', "", filename)
+DOWNLOAD_OPTS = {
+    **YDL_OPTS,
+    'noplaylist': True,
+    'format': 'bestaudio/best',
+    'outtmpl': 'downloads/%(artist)s - %(title)s.%(ext)s',
+    'writethumbnail': True,
+    'postprocessors': [
+        {'key': 'FFmpegExtractAudio', 'preferredcodec': 'mp3', 'preferredquality': '192'},
+        {'key': 'FFmpegThumbnailsConvertor', 'format': 'jpg'},
+        {'key': 'EmbedThumbnail'},
+        {'key': 'FFmpegMetadata'},
+    ],
+}
 
-def get_expected_filename(url):
-    ydl_opts = {
-        'format': 'bestaudio/best',
-        'outtmpl': 'downloads/%(artist)s - %(title)s.%(ext)s',
-        'quiet': True, 
-        'no_warnings': True,
-        'logger': SilentLogger(),
-        'skip_download': True, 
-        'nocheckcertificate': True,
-        'extractor_args': {
-            'youtube': {
-                'player_client': ['ios', 'android'],
-                'skip': ['dash', 'hls']
-            }
-        },
-    }
-    with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-        try:
-            info = ydl.extract_info(url, download=False)
-            if not info: return None
-            
-            # Use yt-dlp's internal naming parsing
-            fake_filepath = ydl.prepare_filename(info)
-            base_path = os.path.splitext(fake_filepath)[0]
-            folder, filename = os.path.split(base_path)
-            
-            return os.path.join(folder, f"{sanitize(filename)}.mp3")
-        except: 
-            return None
+def sanitize(name):
+    # Strip characters that FAT32 USB drives and filesystems reject
+    return re.sub(r'[\\/*?:"<>|]', '', name)
 
-def process_song(url):
-    expected_mp3_path = get_expected_filename(url)
-    if expected_mp3_path and os.path.exists(expected_mp3_path):
-        print(f"⏭️  SKIPPING: '{os.path.basename(expected_mp3_path)}'")
-        return
-
-    ydl_opts = {
-        'format': 'bestaudio/best',
-        'postprocessors': [{
-            'key': 'FFmpegExtractAudio',
-            'preferredcodec': 'mp3',
-            'preferredquality': '192',
-        }],
-        'outtmpl': 'downloads/%(artist)s - %(title)s.%(ext)s',
-        'writethumbnail': True,
-        'quiet': True,
-        'no_warnings': True,
-        'logger': SilentLogger(),
-        'nocheckcertificate': True,
-        'allow_remote_components': True,
-        'js_runtimes': {'node': {}},
-        'extractor_args': {
-            'youtube': {
-                'player_client': ['ios', 'android'],
-                'skip': ['dash', 'hls']
-            }
-        },
-    }
-
+def download_track(url):
+    """Download one track as a tagged MP3. Returns 'done', 'skipped' or 'failed'."""
     try:
-        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-            info = ydl.extract_info(url, download=True)
-            if not info: return
+        with yt_dlp.YoutubeDL(DOWNLOAD_OPTS) as ydl:
+            info = ydl.extract_info(url, download=False)
+            raw = os.path.splitext(ydl.prepare_filename(info))[0]
+            final = os.path.join(os.path.dirname(raw), sanitize(os.path.basename(raw))) + '.mp3'
 
-            original_filepath = ydl.prepare_filename(info)
-            base_path = os.path.splitext(original_filepath)[0]
-            expected_mp3 = f"{base_path}.mp3"
-            
-            folder, filename = os.path.split(base_path)
-            final_mp3_path = os.path.join(folder, f"{sanitize(filename)}.mp3")
+            if os.path.exists(final):
+                print(f"⏭️  SKIPPING: {os.path.basename(final)}")
+                return 'skipped'
 
-            if os.path.exists(expected_mp3):
-                os.rename(expected_mp3, final_mp3_path)
-            else: return
+            ydl.download([url])
 
-            audio = ID3(final_mp3_path)
-            art_files = glob.glob(f"{base_path}.*")
-            for img_path in art_files:
-                if img_path.lower().endswith(('.webp', '.jpg', '.jpeg', '.png')):
-                    try:
-                        with Image.open(img_path) as img:
-                            img = img.convert("RGB")
-                            buf = io.BytesIO()
-                            img.save(buf, format='JPEG', quality=90)
-                            audio.add(APIC(3, 'image/jpeg', 3, 'Cover', buf.getvalue()))
-                        os.remove(img_path)
-                    except: pass
-                    break
-
-            audio.add(TIT2(encoding=3, text=info.get('title', 'Unknown')))
-            audio.add(TPE1(encoding=3, text=info.get('artist') or info.get('uploader', 'Unknown')))
-            audio.save(final_mp3_path, v2_version=3)
-            print(f"✅ DONE: {os.path.basename(final_mp3_path)}")
-
+        os.replace(raw + '.mp3', final)
+        print(f"✅ DONE: {os.path.basename(final)}")
+        return 'done'
     except Exception as e:
-        print(f"🚫 FAILED: {url} | Reason: {str(e)[:100]}")
+        print(f"🚫 FAILED: {url} | {str(e)[:100]}")
+        return 'failed'

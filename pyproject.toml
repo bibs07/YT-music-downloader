@@ -1,0 +1,8 @@
+[project]
+name = "yt-music-downloader"
+version = "0.1.0"
+description = "Download YouTube Music songs and playlists as tagged MP3s"
+requires-python = ">=3.10"
+dependencies = [
+    "yt-dlp",
+]

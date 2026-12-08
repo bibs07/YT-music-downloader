@@ -1,71 +1,45 @@
-import yt_dlp
 import os
-import sys
-from downloader_lib import process_song, SilentLogger
+import yt_dlp
+from downloader_lib import YDL_OPTS, download_track
+
+def playlist_urls(url):
+    """Return a watch URL for every track in a playlist."""
+    with yt_dlp.YoutubeDL({**YDL_OPTS, 'extract_flat': True}) as ydl:
+        info = ydl.extract_info(url, download=False)
+    return [f"https://www.youtube.com/watch?v={e['id']}" for e in info.get('entries') or [] if e and e.get('id')]
 
 def main():
-    if not os.path.exists('downloads'):
-        os.makedirs('downloads')
+    os.makedirs('downloads', exist_ok=True)
 
     print("\n--- YT Music Downloader ---")
-    user_url = input("Paste Song or Playlist URL: ").strip()
+    url = input("Paste Song or Playlist URL: ").strip()
+    is_playlist = "list=" in url and "watch?v=" not in url
 
-    is_playlist = "list=" in user_url and "watch?v=" not in user_url
-    links_to_download = []
+    try:
+        urls = playlist_urls(url) if is_playlist else [url]
+    except Exception as e:
+        print(f"❌ Access Error: {e}")
+        return
 
-    extract_opts = {
-        'extract_flat': True, 
-        'quiet': True, 
-        'no_warnings': True,
-        'logger': SilentLogger(),
-        'nocheckcertificate': True,
-        'extractor_args': {
-            'youtube': {
-                'player_client': ['web'],
-                'skip': ['dash', 'hls']
-            }
-        },
-    }
-
-    with yt_dlp.YoutubeDL(extract_opts) as ydl:
-        print("🔍 Scanning ...")
-        try:
-            info = ydl.extract_info(user_url, download=False)
-            if is_playlist and 'entries' in info:
-                print(f"Found Playlist: {info.get('title', 'Unknown')}")
-                for entry in info['entries']:
-                    url = entry.get('url') or entry.get('webpage_url')
-                    if url: links_to_download.append(url.replace("/shorts/", "/watch?v="))
-            else:
-                links_to_download.append(user_url.replace("/shorts/", "/watch?v="))
-        except Exception as e:
-            print(f"❌ Access Error: {e}")
-            return
-
-    total_songs = len(links_to_download)
-    if total_songs == 0: 
+    if not urls:
         print("No tracks found.")
         return
 
-    print(f"\nTargeting {total_songs} song(s).")
-    confirm = input(f"Proceed with batch? (y/n): ").lower().strip()
-
-    if confirm == 'y':
-        try:
-            for i, url in enumerate(links_to_download, 1):
-                print(f"[{i}/{total_songs}]", end=" ", flush=True)
-                try:
-                    process_song(url)
-                except KeyboardInterrupt:
-                    raise
-                except Exception as e:
-                    print(f"⚠️ Error on track {i}: {e}")
-            print("\n🎉 All tasks completed!")
-        except KeyboardInterrupt:
-            print("\n\n🛑 User interrupted. Shutting down...")
-            sys.exit(0)
-    else:
+    print(f"Targeting {len(urls)} song(s).")
+    if input("Proceed? (y/n): ").strip().lower() != 'y':
         print("Cancelled.")
+        return
+
+    counts = {'done': 0, 'skipped': 0, 'failed': 0}
+    try:
+        for i, track in enumerate(urls, 1):
+            print(f"[{i}/{len(urls)}]", end=" ")
+            counts[download_track(track)] += 1
+    except KeyboardInterrupt:
+        print("\n🛑 Interrupted.")
+        return
+
+    print(f"🎉 Finished. Done: {counts['done']}, skipped: {counts['skipped']}, failed: {counts['failed']}")
 
 if __name__ == "__main__":
     main()
