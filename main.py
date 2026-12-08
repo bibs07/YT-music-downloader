@@ -26,6 +26,14 @@ def main():
     os.makedirs(args.output, exist_ok=True)
     login = login_opts(args.browser, args.cookies)
 
+    if args.cookies:
+        mode = f"logged in (cookies: {args.cookies})"
+    elif args.browser:
+        mode = f"logged in (browser: {args.browser})"
+    else:
+        mode = "guest (no login)"
+    print(f"Mode: {mode}")
+
     print("\n--- YT Music Downloader ---")
     url = input("Paste Song or Playlist URL: ").strip()
     is_playlist = "list=" in url and "watch?v=" not in url
