@@ -1,3 +1,4 @@
+import argparse
 import os
 import yt_dlp
 from downloader_lib import YDL_OPTS, download_track
@@ -9,7 +10,11 @@ def playlist_urls(url):
     return [f"https://www.youtube.com/watch?v={e['id']}" for e in info.get('entries') or [] if e and e.get('id')]
 
 def main():
-    os.makedirs('downloads', exist_ok=True)
+    parser = argparse.ArgumentParser(description="Download YouTube Music songs and playlists as MP3s.")
+    parser.add_argument('-o', '--output', default='downloads',
+                        help="folder to save MP3s in (default: downloads)")
+    args = parser.parse_args()
+    os.makedirs(args.output, exist_ok=True)
 
     print("\n--- YT Music Downloader ---")
     url = input("Paste Song or Playlist URL: ").strip()
@@ -34,7 +39,7 @@ def main():
     try:
         for i, track in enumerate(urls, 1):
             print(f"[{i}/{len(urls)}]", end=" ")
-            counts[download_track(track)] += 1
+            counts[download_track(track, args.output)] += 1
     except KeyboardInterrupt:
         print("\n🛑 Interrupted.")
         return

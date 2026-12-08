@@ -70,6 +70,12 @@ Follow these steps in order to set up the environment and authorize the necessar
   uv run main.py
   ```
 
+- Choose the output folder with `-o` / `--output` (default: `downloads/`). The folder is created if it doesn't exist:
+
+  ```Bash
+  uv run main.py --output claude-downloads
+  ```
+
 - Input URL: Paste a YouTube Music Playlist or Song URL when prompted.
 
 - Guest Mode Logic: The script automatically utilizes ios and android client signatures to bypass the "Access Error" blocks common on desktop web requests.
