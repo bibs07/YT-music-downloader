@@ -76,6 +76,20 @@ Follow these steps in order to set up the environment and authorize the necessar
   uv run main.py --output claude-downloads
   ```
 
+- Private playlists and your Supermix: pass `-b` / `--browser` with the browser you're signed into to YouTube (e.g. `chrome`). yt-dlp reads the login cookies from that browser. Only do this for your own account and personal use, as it goes against YouTube's terms:
+
+  ```Bash
+  uv run main.py --browser chrome
+  ```
+
+- Or use a cookies file: while signed in to YouTube, export your cookies with a browser extension such as "Get cookies.txt LOCALLY", save the file as `cookies.txt` in the project folder (it's gitignored), then run:
+
+  ```Bash
+  uv run main.py --cookies cookies.txt
+  ```
+
+  The cookies file is your login session. Don't share it or commit it.
+
 - Input URL: Paste a YouTube Music Playlist or Song URL when prompted.
 
 - Guest Mode Logic: The script automatically utilizes ios and android client signatures to bypass the "Access Error" blocks common on desktop web requests.

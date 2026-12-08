@@ -5,3 +5,5 @@ downloads/*
 *.webp
 .DS_Store
 My-downloads/
+# Browser cookie exports contain login sessions
+cookies*.txt
