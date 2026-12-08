@@ -92,9 +92,11 @@ Follow these steps in order to set up the environment and authorize the necessar
 
 - Input URL: Paste a YouTube Music Playlist or Song URL when prompted.
 
-- Guest Mode Logic: The script automatically utilizes ios and android client signatures to bypass the "Access Error" blocks common on desktop web requests.
+- Guest Mode Logic: Without cookies, the script uses the ios and android client signatures to avoid the "Access Error" blocks common on desktop web requests.
 
-- Idempotency Check: The script scans the downloads/ folder and will automatically skip any tracks that have already been processed.
+- Logged-in Mode Logic: With `-c` or `-b`, the script uses the `web_music` client instead, because the ios and android clients ignore login cookies.
+
+- Idempotency Check: Before downloading, the script checks the output folder for the expected filename (`Artist - Title.mp3`). Tracks already there are skipped, so re-running only downloads new tracks. Renaming a file makes the script download that track again.
 
 ## 📁 USB Formatting Guide
 
@@ -109,9 +111,18 @@ Follow these steps in order to set up the environment and authorize the necessar
 
 - Metadata Tagging: yt-dlp's FFmpeg postprocessors write ID3 tags (Title, Artist) and embed Album Art.
 
+- YouTube Music Version: Playlists often point to the music video or official audio upload of a song. Before downloading, the script searches YouTube Music for the same song, matches on length (within 3 seconds), and downloads that version. If nothing matches, it downloads the original video version.
+
+- Lyrics: After each download, the script tries to embed lyrics in the MP3:
+  - **Time-synced lyrics** (ID3 SYLT) from LRCLIB, matched on artist, title and length.
+  - **Plain lyrics** (ID3 USLT) from YouTube Music, used when no synced version is found.
+  - Tracks with no lyrics still download, and the result line says `(no lyrics found)`.
+
 - Image Processing: Thumbnails are converted to .jpg (via FFmpeg) for legacy car display compatibility.
 
-- Failure Tolerance: Wrapped in try/except blocks so that DRM-protected or restricted tracks are logged as 🚫 FAILED without interrupting the 500-song queue.
+- Retries: Each track gets three attempts, with a short pause between them. YouTube sometimes returns an incomplete format list, which fails with "Requested format is not available".
+
+- Failure Tolerance: Wrapped in try/except blocks so that DRM-protected or restricted tracks are logged as 🚫 FAILED without interrupting the 500-song queue. The run ends with a summary of done, skipped and failed tracks.
 
 ## Pro-Tip & Troubleshooting
 
