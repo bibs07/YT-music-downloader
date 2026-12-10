@@ -59,7 +59,12 @@ def music_version(info):
         duration = info.get('duration') or 0
         if not title or not duration:
             return None
+        # Skip karaoke uploads unless the original track is itself a karaoke version
+        wanted_karaoke = 'karaoke' in title.lower()
         for hit in YTMusic().search(f'{artist} {title}', filter='songs', limit=5):
+            text = (hit.get('title') or '') + ' ' + ' '.join(a.get('name', '') for a in hit.get('artists') or [])
+            if 'karaoke' in text.lower() and not wanted_karaoke:
+                continue
             if abs((hit.get('duration_seconds') or 0) - duration) <= 3:
                 return hit['videoId']
     except Exception:
