@@ -113,10 +113,6 @@ Follow these steps in order to set up the environment and authorize the necessar
 
 - YouTube Music Version: Playlists often point to the music video or official audio upload of a song. Before downloading, the script searches YouTube Music for the same song, matches on length (within 3 seconds), and downloads that version. If nothing matches, it downloads the original video version.
 
-- Lyrics: After each download, the script tries to embed lyrics in the MP3:
-  - **Time-synced lyrics** (ID3 SYLT) from LRCLIB, matched on artist, title and length.
-  - **Plain lyrics** (ID3 USLT) from YouTube Music, used when no synced version is found.
-  - Tracks with no lyrics still download, and the result line says `(no lyrics found)`.
 
 - Image Processing: Thumbnails are converted to .jpg (via FFmpeg) for legacy car display compatibility.
 

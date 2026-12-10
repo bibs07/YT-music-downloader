@@ -2,10 +2,6 @@ import os
 import re
 import time
 import yt_dlp
-import json
-import urllib.parse
-import urllib.request
-from mutagen.id3 import ID3, SYLT, USLT
 from ytmusicapi import YTMusic
 
 YDL_OPTS = {
@@ -55,59 +51,6 @@ def login_opts(browser=None, cookies=None):
         return {**login, 'cookiesfrombrowser': (browser,)}
     return {}
 
-def lrclib_synced(artist, title, duration):
-    """Return LRC-format synced lyrics from LRCLIB, or None if no close match."""
-    query = urllib.parse.urlencode({'artist_name': artist, 'track_name': title})
-    req = urllib.request.Request(f'https://lrclib.net/api/search?{query}',
-                                 headers={'User-Agent': 'yt-music-downloader'})
-    with urllib.request.urlopen(req, timeout=20) as r:
-        results = json.load(r)
-    for result in results:
-        # Match on length so a cover or remix with the same name is skipped
-        if result.get('syncedLyrics') and abs((result.get('duration') or 0) - duration) <= 3:
-            return result['syncedLyrics']
-    return None
-
-def lrc_to_sylt(lrc):
-    """Convert LRC lines ([mm:ss.xx]text) to SYLT (text, milliseconds) pairs."""
-    pairs = []
-    for line in lrc.splitlines():
-        m = re.match(r'\[(\d+):(\d+(?:\.\d+)?)\](.*)', line)
-        if m:
-            ms = int((int(m.group(1)) * 60 + float(m.group(2))) * 1000)
-            pairs.append((m.group(3).strip(), ms))
-    return pairs
-
-def add_lyrics(mp3_path, info):
-    """Embed lyrics in the MP3. Prefers time-synced (SYLT), then plain (USLT).
-
-    Returns 'synced', 'plain' or None. Lyrics are optional, so any failure returns None.
-    """
-    artist = info.get('artist') or info.get('uploader') or 'Unknown'
-    title = info.get('title') or 'Unknown'
-    if title.lower().startswith(artist.lower() + ' - '):
-        title = title[len(artist) + 3:]
-    try:
-        audio = ID3(mp3_path)
-        lrc = lrclib_synced(artist, title, info.get('duration') or 0)
-        if lrc:
-            audio.delall('SYLT')
-            audio.add(SYLT(encoding=3, lang='eng', format=2, type=1, desc='', text=lrc_to_sylt(lrc)))
-            audio.save(mp3_path, v2_version=3)
-            return 'synced'
-
-        yt = YTMusic()
-        browse_id = yt.get_watch_playlist(videoId=info['id']).get('lyrics')
-        text = (yt.get_lyrics(browse_id) or {}).get('lyrics') if browse_id else None
-        if text:
-            audio.delall('USLT')
-            audio.add(USLT(encoding=3, lang='eng', desc='', text=text))
-            audio.save(mp3_path, v2_version=3)
-            return 'plain'
-    except Exception:
-        pass
-    return None
-
 def music_version(info):
     """Return the YouTube Music song ID with the same length as this track, or None."""
     try:
@@ -150,9 +93,7 @@ def download_track(url, out_dir='downloads', login=None, attempts=3):
                 ydl.download([url])
 
             os.replace(raw + '.mp3', final)
-            lyrics = add_lyrics(final, info)
-            note = f" ({lyrics} lyrics)" if lyrics else " (no lyrics found)"
-            print(f"✅ DONE: {os.path.basename(final)}{note}")
+            print(f"✅ DONE: {os.path.basename(final)}")
             return 'done'
         except Exception as e:
             if attempt == attempts:
