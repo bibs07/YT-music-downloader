@@ -114,8 +114,11 @@ def music_version(info):
         # Prefer the original: skip remixes, covers, live and karaoke versions unless the track asks for one
         wanted_versions = _version_words(title)
         hits = []
-        # Try "artist title", then "title artist", since the search sometimes misses one order
-        results = _search(f'{artist} {title}') or _search(f'{title} {artist}')
+        # Search the title as given, reversed, and with brackets and the leading artist removed:
+        # the search can return results without the right track for messy video titles
+        clean = re.sub(r'\s*[\(\[].*?[\)\]]', '', title).strip()
+        clean = re.sub(rf'^{re.escape(artist)}\s*[-–—:|]\s*', '', clean, flags=re.I) if artist else clean
+        results = _search(f'{artist} {title}') + _search(f'{title} {artist}') + _search(f'{artist} {clean}')
         for hit in results:
             hit_title = hit.get('title') or ''
             hit_artists = [a.get('name', '') for a in hit.get('artists') or []]
