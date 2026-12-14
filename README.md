@@ -1,6 +1,6 @@
 # 🚗 YT Music Downloader
 
-This script lets you download a single YouTube/YT Music video as an MP3 or grab an entire playlist in one go. It’s built specifically to handle large batches (like a 500-song SuperMix).
+This script lets you download a single YouTube/YT Music video as an MP3 or grab an entire playlist in one go. It’s built to handle batches: a YouTube Music SuperMix gives you up to 50 songs per run, so run it again later to pick up new ones.
 
 ## 🛠️ System Requirements
 
@@ -120,7 +120,7 @@ Follow these steps in order to set up the environment and authorize the necessar
 
 - Retries: Each track gets three attempts, with a short pause between them. YouTube sometimes returns an incomplete format list, which fails with "Requested format is not available".
 
-- Failure Tolerance: Wrapped in try/except blocks so that DRM-protected or restricted tracks are logged as 🚫 FAILED without interrupting the 500-song queue. The run ends with a summary of done, skipped and failed tracks.
+- Failure Tolerance: Wrapped in try/except blocks so that DRM-protected or restricted tracks are logged as 🚫 FAILED without interrupting the playlist queue. The run ends with a summary of done, skipped and failed tracks.
 
 ## Pro-Tip & Troubleshooting
 
