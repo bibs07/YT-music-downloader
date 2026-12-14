@@ -84,6 +84,18 @@ def _core_title(title, artist=''):
         t = t[len(artist):].lstrip(' -:')
     return _norm(t)
 
+def _search(query, attempts=3):
+    """YouTube Music search, retried on errors. Returns [] and warns if every attempt fails."""
+    for attempt in range(1, attempts + 1):
+        try:
+            return YTMusic().search(query, filter='songs', limit=10)
+        except Exception as e:
+            if attempt == attempts:
+                print(f"⚠️  YouTube Music search failed for '{query[:60]}': {str(e)[:80]}")
+                return []
+            time.sleep(2)
+    return []
+
 def music_version(info):
     """Return the YouTube Music song ID for this track, or None.
 
@@ -102,7 +114,9 @@ def music_version(info):
         # Prefer the original: skip remixes, covers, live and karaoke versions unless the track asks for one
         wanted_versions = _version_words(title)
         hits = []
-        for hit in YTMusic().search(f'{artist} {title}', filter='songs', limit=10):
+        # Try "artist title", then "title artist", since the search sometimes misses one order
+        results = _search(f'{artist} {title}') or _search(f'{title} {artist}')
+        for hit in results:
             hit_title = hit.get('title') or ''
             hit_artists = [a.get('name', '') for a in hit.get('artists') or []]
             if (_version_words(hit_title) | _version_words(' '.join(hit_artists))) - wanted_versions:
@@ -111,9 +125,16 @@ def music_version(info):
             if not hit_core or not (hit_core in wanted_title or wanted_title in hit_core):
                 continue
             # Artist: a hit artist should appear in the original artist or title, or the other way round
+            # Every artist on the hit must be named in the video title or channel, so a collab
+            # ("YUNGBLUD, The Smashing Pumpkins") does not match a solo track ("YUNGBLUD - Zombie")
             hit_artist_norms = [_norm(a) for a in hit_artists if _norm(a)]
-            if not any(a in wanted_artist or wanted_artist in a for a in hit_artist_norms) and \
-               not any(a and a in _norm(title) for a in hit_artist_norms):
+            named = _norm(title) + wanted_artist
+            # The main artist must match exactly, so "THIEVES" does not match "Nothing But Thieves"
+            main_artist = _norm(re.sub(r'(?i)\s*-?\s*topic$|vevo$', '', artist))
+            # Or the artist is the name before " - " in the title ("The Kid LAROI - Let Her Go"), when the channel is a label
+            title_artist = _norm(title.split(' - ', 1)[0]) if ' - ' in title else ''
+            if not hit_artist_norms or not all(a in named for a in hit_artist_norms) or \
+               (main_artist not in hit_artist_norms and title_artist not in hit_artist_norms):
                 continue
             # Exact song-name matches first, then partial ones
             hits.append((hit_core != wanted_title, hit['videoId']))
@@ -136,7 +157,10 @@ def download_track(url, out_dir='downloads', login=None, attempts=3):
             with yt_dlp.YoutubeDL(opts) as ydl:
                 info = ydl.extract_info(url, download=False)
                 # Prefer the YouTube Music version; keep the video if none matches
+                # Every /watch link is a video page, even on music.youtube.com, so look up the music version
                 music_id = music_version(info)
+                if not music_id:
+                    print(f"⚠️  No YouTube Music version, keeping video: {info.get('title', '')[:70]}")
                 if music_id and music_id != info['id']:
                     url = f'https://www.youtube.com/watch?v={music_id}'
                     info = ydl.extract_info(url, download=False)
