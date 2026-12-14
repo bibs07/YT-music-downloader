@@ -111,7 +111,9 @@ Follow these steps in order to set up the environment and authorize the necessar
 
 - Metadata Tagging: yt-dlp's FFmpeg postprocessors write ID3 tags (Title, Artist) and embed Album Art.
 
-- YouTube Music Version: Playlists often point to the music video or official audio upload of a song. Before downloading, the script searches YouTube Music for the same song, matches on length (within 3 seconds), and downloads that version. If nothing matches, it downloads the original video version.
+- YouTube Music Version: Playlists often point to the music video or official audio upload of a song. Before downloading, the script searches YouTube Music and downloads the matching version. A result matches when its song name and artist match the track, so length is not checked (music videos often run longer than the audio). The script prefers the original: results with remix, cover, live, acoustic, karaoke or similar words in their names are skipped, unless the track name has that word too. If nothing matches, it downloads the video version.
+
+- Filenames: HTML codes in YouTube titles (such as `&amp;`) are decoded to the real character, and repeated names in an artist list are removed (`A, B, A` becomes `A, B`).
 
 
 - Image Processing: Thumbnails are converted to .jpg (via FFmpeg) for legacy car display compatibility.
@@ -128,6 +130,8 @@ Follow these steps in order to set up the environment and authorize the necessar
   uv lock --upgrade-package yt-dlp --prerelease allow
   uv sync
   ```
+
+- Music Premium only tracks: Some tracks are available only to Music Premium members. Without a signed-in Premium account, they fail with "only available to Music Premium members". Use `--cookies` with a Premium account for these.
 
 - Wave of 🚫 FAILED Messages: If you experience a sudden wave of 🚫 FAILED messages, it usually means your IP has been throttled. Running `uv run yt-dlp --rm-cache-dir` again or switching your network/VPN usually resolves the handshake block.
 
