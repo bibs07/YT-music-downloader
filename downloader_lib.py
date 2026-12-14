@@ -51,19 +51,37 @@ def login_opts(browser=None, cookies=None):
         return {**login, 'cookiesfrombrowser': (browser,)}
     return {}
 
+def _norm(text):
+    # Lowercase and drop punctuation and spaces, so "Dooron Dooron" matches "dooron-dooron"
+    return re.sub(r'[\W_]+', '', text.lower())
+
 def music_version(info):
-    """Return the YouTube Music song ID with the same length as this track, or None."""
+    """Return the YouTube Music song ID for this track, or None.
+
+    A hit must match on title, artist and length. Length alone is not enough:
+    a different song of the same length was downloaded once.
+    """
     try:
         artist = info.get('artist') or info.get('uploader') or ''
         title = info.get('track') or info.get('title') or ''
         duration = info.get('duration') or 0
         if not title or not duration:
             return None
+        wanted_title = _norm(title)
+        wanted_artist = _norm(artist)
         # Skip karaoke uploads unless the original track is itself a karaoke version
         wanted_karaoke = 'karaoke' in title.lower()
         for hit in YTMusic().search(f'{artist} {title}', filter='songs', limit=5):
-            text = (hit.get('title') or '') + ' ' + ' '.join(a.get('name', '') for a in hit.get('artists') or [])
-            if 'karaoke' in text.lower() and not wanted_karaoke:
+            hit_title = hit.get('title') or ''
+            hit_artists = [a.get('name', '') for a in hit.get('artists') or []]
+            if 'karaoke' in (hit_title + ' '.join(hit_artists)).lower() and not wanted_karaoke:
+                continue
+            if _norm(hit_title) != wanted_title:
+                continue
+            # Artist: the hit's artists should appear in the original artist or title, or the other way round
+            hit_artist_norms = [_norm(a) for a in hit_artists if _norm(a)]
+            if not any(a in wanted_artist or wanted_artist in a for a in hit_artist_norms) and \
+               not any(a and a in _norm(title) for a in hit_artist_norms):
                 continue
             if abs((hit.get('duration_seconds') or 0) - duration) <= 3:
                 return hit['videoId']
