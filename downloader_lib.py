@@ -1,3 +1,4 @@
+import html
 import os
 import re
 import time
@@ -30,10 +31,21 @@ def sanitize(name):
     # Strip characters that FAT32 USB drives and filesystems reject
     return re.sub(r'[\\/*?:"<>|]', '', name)
 
+def clean_artist(artist):
+    """Drop repeated names from an artist list: "A, B, A, B, B" becomes "A, B"."""
+    seen, names = set(), []
+    for name in re.split(r',\s*', artist):
+        name = name.strip()
+        if name and name.lower() not in seen:
+            seen.add(name.lower())
+            names.append(name)
+    return ', '.join(names)
+
 def track_filename(info):
-    # Artist falls back to the uploader channel, matching the artist tag
-    artist = info.get('artist') or info.get('uploader') or 'Unknown'
-    title = info.get('title') or 'Unknown'
+    # Artist falls back to the uploader channel, matching the artist tag.
+    # YouTube titles can hold HTML codes such as "&amp;", so decode them first.
+    artist = clean_artist(html.unescape(info.get('artist') or info.get('uploader') or 'Unknown'))
+    title = html.unescape(info.get('title') or 'Unknown')
     # Drop a leading "Artist - " from the title to avoid "Artist - Artist - Song"
     if title.lower().startswith(artist.lower() + ' - '):
         title = title[len(artist) + 3:]
@@ -51,40 +63,62 @@ def login_opts(browser=None, cookies=None):
         return {**login, 'cookiesfrombrowser': (browser,)}
     return {}
 
+VERSION_WORDS = ['karaoke', 'remix', 'cover', 'live', 'acoustic', 'instrumental', 'sped up', 'slowed',
+                 'reverb', 'version', 'edit', 'mix', 'orchestral', 'piano', 'unplugged', 'lofi', 'demo',
+                 'extended', 'acapella', 'stripped']
+
+def _version_words(text):
+    """Words that mark a non-original version, such as "remix" or "live"."""
+    text = text.lower()
+    return {w for w in VERSION_WORDS if re.search(r'\b' + w + r'\b', text)}
+
 def _norm(text):
     # Lowercase and drop punctuation and spaces, so "Dooron Dooron" matches "dooron-dooron"
     return re.sub(r'[\W_]+', '', text.lower())
 
+def _core_title(title, artist=''):
+    """Reduce a title to the song name: drop "(Official Audio)"-style suffixes, quotes and a leading artist."""
+    t = re.sub(r'\s*[\(\[][^\)\]]*[\)\]]', '', title)
+    t = t.replace('"', '').replace('“', '').replace('”', '').strip()
+    if artist and t.lower().startswith(artist.lower()):
+        t = t[len(artist):].lstrip(' -:')
+    return _norm(t)
+
 def music_version(info):
     """Return the YouTube Music song ID for this track, or None.
 
-    A hit must match on title, artist and length. Length alone is not enough:
-    a different song of the same length was downloaded once.
+    Matched on song name and artist only. Length is not used: music videos run
+    longer than the audio, so a length check rejects correct matches.
     """
     try:
         artist = info.get('artist') or info.get('uploader') or ''
         title = info.get('track') or info.get('title') or ''
-        duration = info.get('duration') or 0
-        if not title or not duration:
+        if not title:
             return None
-        wanted_title = _norm(title)
+        wanted_title = _core_title(title, artist)
         wanted_artist = _norm(artist)
-        # Skip karaoke uploads unless the original track is itself a karaoke version
-        wanted_karaoke = 'karaoke' in title.lower()
-        for hit in YTMusic().search(f'{artist} {title}', filter='songs', limit=5):
+        if not wanted_title:
+            return None
+        # Prefer the original: skip remixes, covers, live and karaoke versions unless the track asks for one
+        wanted_versions = _version_words(title)
+        hits = []
+        for hit in YTMusic().search(f'{artist} {title}', filter='songs', limit=10):
             hit_title = hit.get('title') or ''
             hit_artists = [a.get('name', '') for a in hit.get('artists') or []]
-            if 'karaoke' in (hit_title + ' '.join(hit_artists)).lower() and not wanted_karaoke:
+            if (_version_words(hit_title) | _version_words(' '.join(hit_artists))) - wanted_versions:
                 continue
-            if _norm(hit_title) != wanted_title:
+            hit_core = _core_title(hit_title, hit_artists[0] if hit_artists else '')
+            if not hit_core or not (hit_core in wanted_title or wanted_title in hit_core):
                 continue
-            # Artist: the hit's artists should appear in the original artist or title, or the other way round
+            # Artist: a hit artist should appear in the original artist or title, or the other way round
             hit_artist_norms = [_norm(a) for a in hit_artists if _norm(a)]
             if not any(a in wanted_artist or wanted_artist in a for a in hit_artist_norms) and \
                not any(a and a in _norm(title) for a in hit_artist_norms):
                 continue
-            if abs((hit.get('duration_seconds') or 0) - duration) <= 3:
-                return hit['videoId']
+            # Exact song-name matches first, then partial ones
+            hits.append((hit_core != wanted_title, hit['videoId']))
+        if hits:
+            return min(hits)[1]
     except Exception:
         pass
     return None
